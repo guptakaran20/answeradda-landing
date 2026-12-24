@@ -20,29 +20,19 @@ document.addEventListener('click', event => {
   if (menu.open) menu.close();
   if (reveal(link.hash)) event.preventDefault();
 });
-reveal(location.hash);
-
-// Tabs: click, arrow keys, Home and End. The quotes also turn like a wheel, with the chosen person in the middle.
+// Tabs: click, arrow keys, Home and End. --at tells the speech bubble which person it points to.
 document.querySelectorAll('[role=tablist]').forEach(list => {
   const tabs = [...list.children];
-  const place = at => tabs.forEach((tab, i) => {
-    const half = Math.floor((tabs.length - 1) / 2);
-    const turn = (i - at + half + tabs.length) % tabs.length - half;
-    tab.classList.toggle('jump', Math.abs(turn - (tab.style.getPropertyValue('--turn') || turn)) > 2);
-    tab.style.setProperty('--turn', turn);
-    tab.dataset.far = Math.abs(turn) > 1;
-  });
   const select = (next, focus) => {
     for (const tab of tabs) {
       tab.setAttribute('aria-selected', String(tab === next));
       tab.tabIndex = tab === next ? 0 : -1;
       byId(tab.getAttribute('aria-controls')).hidden = tab !== next;
     }
-    place(tabs.indexOf(next));
+    list.parentElement.style.setProperty('--at', tabs.indexOf(next));
     if (focus) next.focus({ preventScroll: true });
-    list.scrollTo({ left: next.offsetLeft - (list.clientWidth - next.offsetWidth) / 2, behavior: 'smooth' });
+    list.scrollTo({ left: next.offsetLeft - list.offsetLeft - (list.clientWidth - next.offsetWidth) / 2, behavior: 'smooth' });
   };
-  place(0);
   list.addEventListener('click', event => { const tab = event.target.closest('[role=tab]'); if (tab) select(tab); });
   list.addEventListener('keydown', event => {
     const at = tabs.indexOf(document.activeElement);
@@ -51,38 +41,18 @@ document.querySelectorAll('[role=tablist]').forEach(list => {
     event.preventDefault();
     select(tabs[(to + tabs.length) % tabs.length], true);
   });
-  // On phones the people sit in a row: a sideways swipe turns the wheel.
-  let from = null;
-  list.addEventListener('touchstart', event => { from = event.touches[0].clientX; }, { passive: true });
-  list.addEventListener('touchend', event => {
-    const moved = event.changedTouches[0].clientX - from;
-    if (!list.closest('.wheel') || Math.abs(moved) < 40) return;
-    const at = tabs.findIndex(tab => tab.tabIndex === 0);
-    select(tabs[(at + (moved < 0 ? 1 : -1) + tabs.length) % tabs.length]);
-  });
 });
 
-// The page dims once the closing card is fully in view, until it leaves.
-const closer = byId('closer');
-const dim = () => {
-  const box = closer.getBoundingClientRect();
-  document.body.classList.toggle('dimmed', box.bottom <= innerHeight + 24 && box.bottom > 120);
-};
-addEventListener('scroll', dim, { passive: true });
-addEventListener('resize', dim);
-dim();
-
-// Footer dots follow the swipe on phones.
-const slides = document.querySelector('.slides');
-const spots = [...document.querySelectorAll('.spots i')];
-const follow = () => {
-  const middle = slides.scrollLeft + slides.clientWidth / 2;
-  const now = [...slides.children].findIndex(slide => slide.offsetLeft + slide.offsetWidth > middle);
-  spots.forEach((spot, i) => spot.classList.toggle('on', i === now));
-  [...slides.children].forEach((slide, i) => slide.classList.toggle('on', i === now));
-};
-slides.addEventListener('scroll', follow, { passive: true });
-follow();
+// Pick a word and the bar types out what a buyer might ask about it.
+const asked = byId('asked');
+const words = document.querySelector('.tiles');
+words.addEventListener('click', event => {
+  const word = event.target.closest('button');
+  if (!word) return;
+  for (const button of words.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button === word));
+  asked.textContent = word.querySelector('.sr').textContent;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) asked.animate({ clipPath: ['inset(0 100% 0 0)', 'inset(0 0 0 0)'] }, { duration: 450, easing: 'steps(22)' });
+});
 
 // The form checks the answers, but isn't connected yet: nothing leaves the page.
 const form = document.querySelector('form');
@@ -116,3 +86,5 @@ form.addEventListener('submit', event => {
   form.innerHTML = '<div class="done" role="status" tabindex="-1"><h3>That all checks out</h3><p>This form isn’t connected yet, so nothing was sent or saved.</p></div>';
   form.firstElementChild.focus();
 });
+
+reveal(location.hash);
